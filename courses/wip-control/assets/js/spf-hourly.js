@@ -43,6 +43,7 @@ function readSavedSnapshot() {
       settings: { shiftStart, shiftEnd, targetPerHour, valueSliderLimit: sliderLimit, displayAllHours: Boolean(settings.displayAllHours) },
       state: {
         open: N(snapshot.state.open),
+        worker: Number.isFinite(Number(snapshot.state.worker)) ? Math.max(0, Math.round(Number(snapshot.state.worker))) : 10,
         rows: snapshot.state.rows.map(row => ({
           l: row.l, m: N(row.m), b: N(row.b), load: N(row.load), loadEntered: Boolean(row.loadEntered),
           qc: N(row.qc), qcEntered: Boolean(row.qcEntered), fn: N(row.fn), fnEntered: Boolean(row.fnEntered)
@@ -81,9 +82,14 @@ function readSavedGameState() {
       Number.isInteger(mainSnapshot.lessonRow) && Number.isInteger(mainSnapshot.lessonStep) &&
       mainSnapshot.selection && typeof mainSnapshot.selection.c === 'string'
     );
+    const worker = Number.isFinite(Number(settings.worker)) ? Math.max(0, Math.round(Number(settings.worker))) : 10;
+    session.challenge.worker = Number.isFinite(Number(session.challenge.worker))
+      ? Math.max(0, Math.round(Number(session.challenge.worker)))
+      : worker;
+    session.answers = SPF_LOGIC.calculate(session.challenge).rows.map(row => ({ tl: row.tl, tgt: row.target, bal: row.bal }));
     return {
       session,
-      settings,
+      settings: { ...settings, worker },
       isOpen: Boolean(saved.isOpen && validMainSnapshot),
       mainSnapshot: validMainSnapshot ? mainSnapshot : null
     };
@@ -301,6 +307,7 @@ function syncInputs() {
     });
   });
   if (document.activeElement !== $('#open')) $('#open').value = S.open;
+  if (document.activeElement !== $('#worker')) $('#worker').value = S.worker;
 }
 function arrow(d) {
   if (!d) return '';
@@ -330,7 +337,7 @@ ${x.remainingMinutes > 0 ? `${f(x.remainingNeed)} × ${f(x.m)} ÷ ${f(x.remainin
     {
       title: t('lesson.loadTitle'),
       description: t(lessonRow === 0 ? 'lesson.loadDescFirst' : 'lesson.loadDesc'),
-      calculation: t(lessonRow === 0 ? 'lesson.loadCalcFirst' : 'lesson.loadCalc', { target: f(x.target), balance: f(x.balBefore), load: f(x.tl) })
+      calculation: t(lessonRow === 0 ? 'lesson.loadCalcFirst' : 'lesson.loadCalc', { target: f(x.target), balance: f(x.balBefore), worker: f(S.worker), maxWip: f(x.maxWip), load: f(x.tl) })
     },
     {
       title: t('lesson.actualTitle'),
@@ -424,7 +431,7 @@ function paint(R) {
   const addS = k => { const e = document.querySelector(`[data-setting="${k}"]`); if (e) d.push(e); };
   const s = td(i, c); if (s) s.classList.add('sel');
   if (i === -1) { for (let j = 0; j < n; j++) addC(j, c); if (c === 'bal') addC(n - 1, 'bal'); }
-  else if (c === 'tl') { addC(i, 'tgt'); if (i > 0) addC(i - 1, 'bal'); else d.push($('#open').parentElement); }
+  else if (c === 'tl') { addC(i, 'tgt'); addS('worker'); if (i > 0) addC(i - 1, 'bal'); else d.push($('#open').parentElement); }
   else if (c === 'tgt') { for (let j = 0; j < i; j++) addC(j, 'qc'); addS('shiftStart'); addS('shiftEnd'); addS('targetPerHour'); }
   else if (c === 'bal') { if (i > 0) addC(i - 1, 'bal'); else d.push($('#open').parentElement); addC(i, 'load'); addC(i, 'qc'); }
   else if (c === 'qc' || c === 'fn') { for (let j = 0; j <= i; j++) { addC(j, c); addC(j, 'tgt'); } }
@@ -442,25 +449,15 @@ function explain(R, i, c) {
   const x = R.rows[i], r = S.rows[i], lab = r.l;
   const head = `<h2>${t('metric.' + c)}</h2><div class="sub"><span class="tag">${t('explain.rowTag', { period: lab })}</span></div>`;
   if (c === 'tl') {
-    const first = i === 0;
-    const targetWip = first ? x.target * 1.25 : x.target;
-    const gap = Math.max(0, targetWip - x.balBefore);
-    const formula = first
-      ? `${t('metric.tl')} = round( max(0, 1.25 × ${t('metric.tgt')} − ${t('common.openingWip')}) )`
-      : `${t('metric.tl')} = round( max(0, ${t('metric.tgt')} − ${t('explain.balanceBefore')}) × 1.25 )`;
-    const calculation = first
-      ? `${t('explain.balanceBefore')} = ${f(x.balBefore)} ${t('explain.opening')}
-${t('explain.hourlyTarget')} = ${f(x.target)}
-1.25 × ${f(x.target)} = ${f(targetWip)}
-max(0, ${f(targetWip)} − ${f(x.balBefore)}) = ${f(gap)}
-${f(gap)} → ${t('explain.roundedLoad')} = ${f(x.tl)}`
-      : `${t('explain.balanceBefore')} = ${f(x.balBefore)} ${t('explain.previousRow')}
-${t('explain.hourlyTarget')} = ${f(x.target)}
-max(0, ${f(x.target)} − ${f(x.balBefore)}) = ${f(gap)}
-${f(gap)} × 1.25 = ${f(gap * 1.25)} → ${t('explain.roundedLoad')} = ${f(x.tl)}`;
+    const formula = `${t('metric.tl')} = max(0, min(${t('metric.tgt')}, Worker × 10 − ${t('explain.balanceBefore')}))`;
+    const calculation = `Worker = ${f(S.worker)}
+maxWip = max(0, ${f(S.worker)} × 10) = ${f(x.maxWip)}
+${t('metric.tgt')} = ${f(x.target)}
+${t('explain.balanceBefore')} = ${f(x.balBefore)} ${i === 0 ? t('explain.opening') : t('explain.previousRow')}
+max(0, min(${f(x.target)}, ${f(x.maxWip)} − ${f(x.balBefore)})) = ${f(x.tl)}`;
     return head + `<div class="formula">${formula}</div>
     <div class="calc">${calculation}</div>
-    ${x.tl === 0 ? `<div class="note">${t(first ? 'explain.tlFirstNote' : 'explain.tlNote')}</div>` : ''}`;
+    ${x.tl === 0 ? `<div class="note">${t('explain.tlNote')}</div>` : ''}`;
   }
   if (c === 'load') {
     const lim = 1.25 * x.tl;
@@ -528,6 +525,12 @@ document.addEventListener('input', e => {
     return;
   }
   if (t.id === 'open') { S.open = N(t.value); clearScenarioSelectionForManualEdit(); update(); return; }
+  if (t.id === 'worker') {
+    S.worker = Math.max(0, Math.round(N(t.value)));
+    clearScenarioSelectionForManualEdit();
+    update();
+    return;
+  }
   if (t.id === 'targetPerHour') { updateShiftSettings(); return; }
   if (t.dataset && t.dataset.k) {
     S.rows[t.dataset.i][t.dataset.k] = N(t.value);
@@ -699,6 +702,7 @@ $('#bRefresh').onclick = () => {
   setShiftStartMinutes(8 * 60);
   setPickerMinutes(shiftEndPicker, 17 * 60);
   $('#targetPerHour').value = '75';
+  $('#worker').value = '10';
   $('#displayAllHours').checked = false;
   valueSliderLimit = 200;
   $('#valueSliderMaxSetting').value = String(valueSliderLimit);
@@ -819,7 +823,7 @@ function createGameChallenge(settings) {
   const end = endHour * 60 + endMinute;
   const open = settings.openingWip;
   const targetPerHour = settings.targetPerHour;
-  const challenge = SPF_LOGIC.makeShiftData({ open, rows: settings.schedule || [] }, clockValue(start), clockValue(end), targetPerHour);
+  const challenge = SPF_LOGIC.makeShiftData({ open, worker: settings.worker, rows: settings.schedule || [] }, clockValue(start), clockValue(end), targetPerHour);
   let runningWip = open;
   challenge.rows.forEach(row => {
     const maxLoad = Math.round(row.b * 1.35);
@@ -854,6 +858,7 @@ function updateGameFacts() {
   const startText = clockValue(start), endText = clockValue(end);
   $('#gameFacts').innerHTML = [
     ['settings.wip', `${f(challenge.open)} ${gameText('common.pieces')}`],
+    ['settings.worker', f(challenge.worker)],
     ['settings.hourlyTarget', `${f(targetPerHour)} ${gameText('common.pieces')}`],
     ['settings.shiftStart', startText],
     ['settings.shiftEnd', endText]
@@ -1107,6 +1112,7 @@ function openGame(previousTarget = null, previousSettings = null) {
   if (!gameSession) {
     gameSettings = {
       openingWip: 0,
+      worker: previousSettings?.worker ?? N($('#worker').value),
       targetPerHour: randomGameTarget(previousTarget),
       shiftStart: previousSettings?.shiftStart || clockValue(shiftStartMinutes()),
       shiftEnd: previousSettings?.shiftEnd || clockValue(pickerMinutes(shiftEndPicker)),
@@ -1155,6 +1161,7 @@ function captureMainSnapshot() {
 }
 function restoreMainSnapshot(snapshot) {
   S = snapshot.state;
+  S.worker = Number.isFinite(Number(S.worker)) ? Math.max(0, Math.round(Number(S.worker))) : 10;
   scenarioBase = snapshot.scenarioBase;
   activeScenarios.clear();
   snapshot.activeScenarios.forEach(id => activeScenarios.add(id));
@@ -1162,6 +1169,7 @@ function restoreMainSnapshot(snapshot) {
   setShiftStartMinutes(snapshot.shiftStart);
   setPickerMinutes(shiftEndPicker, snapshot.shiftEnd);
   $('#targetPerHour').value = snapshot.targetPerHour;
+  $('#worker').value = String(S.worker);
   $('#displayAllHours').checked = snapshot.displayAllHours;
   valueSliderLimit = snapshot.valueSliderLimit;
   $('#valueSliderMaxSetting').value = String(valueSliderLimit);
@@ -1197,6 +1205,7 @@ $('#gameFinish').addEventListener('click', finishGame);
 function openGameSettings() {
   if (!gameSession || gameSession.started && !gameSession.finished) return;
   $('#gameOpeningWip').value = String(gameSettings.openingWip);
+  $('#gameWorker').value = String(gameSettings.worker);
   $('#gameTargetPerHour').value = String(gameSettings.targetPerHour);
   $('#gameShiftStart').value = gameSettings.shiftStart;
   $('#gameShiftEnd').value = gameSettings.shiftEnd;
@@ -1218,7 +1227,7 @@ function syncGameScheduleTable() {
   }));
   const sourceRows = currentRows.length ? currentRows : gameSettings.schedule || gameSession?.challenge.rows || S.rows;
   const schedule = SPF_LOGIC.makeShiftData(
-    { open: N($('#gameOpeningWip').value), rows: sourceRows },
+    { open: N($('#gameOpeningWip').value), worker: N($('#gameWorker').value), rows: sourceRows },
     clockValue(start),
     clockValue(end),
     Math.max(1, N($('#gameTargetPerHour').value))
@@ -1268,6 +1277,7 @@ $('#gameShiftEnd').addEventListener('input', syncGameShiftTimeConstraints);
 $('#gameShiftStart').addEventListener('input', syncGameScheduleTable);
 $('#gameShiftEnd').addEventListener('input', syncGameScheduleTable);
 $('#gameTargetPerHour').addEventListener('input', syncGameScheduleTable);
+$('#gameWorker').addEventListener('input', syncGameScheduleTable);
 $('#gameScheduleRows').addEventListener('input', syncGameScheduleTable);
 $('#gameSettingsForm').addEventListener('submit', event => {
   event.preventDefault();
@@ -1278,6 +1288,7 @@ $('#gameSettingsForm').addEventListener('submit', event => {
   if (!Number.isFinite(timeInputMinutes(start)) || !Number.isFinite(timeInputMinutes(end)) || end <= start || !form.reportValidity()) return;
   gameSettings = {
     openingWip: Math.round(N($('#gameOpeningWip').value)),
+    worker: Math.max(0, Math.round(N($('#gameWorker').value))),
     targetPerHour: Math.round(N($('#gameTargetPerHour').value)),
     shiftStart: start,
     shiftEnd: end,
@@ -1333,22 +1344,15 @@ function openGameAnswerExplanation(input) {
   let formula, calculation, reason;
   if (field === 'tl') {
     const first = rowIndex === 0;
-    formula = gameText(first ? 'game.explain.tlFirst' : 'game.explain.tl');
     const balanceLabel = gameText(first ? 'game.explain.openingWip' : 'game.explain.balanceBefore');
-    const gap = Math.max(0, row.target - row.balBefore);
-    calculation = first
-      ? [
-          `${gameText('metric.tgt')}: ${f(row.target)}`,
-          `${balanceLabel}: ${f(row.balBefore)}`,
-          `${gameText('game.explain.targetWip')}: ${f(row.target)} × 1.25 = ${f(row.target * 1.25)}`,
-          `${gameText('metric.tl')}: round(max(0, ${f(row.target * 1.25)} − ${f(row.balBefore)})) = ${f(answer)}`
-        ].join('\n')
-      : [
-          `${gameText('metric.tgt')}: ${f(row.target)}`,
-          `${balanceLabel}: ${f(row.balBefore)}`,
-          `${gameText('game.explain.gap')}: max(0, ${f(row.target)} − ${f(row.balBefore)}) = ${f(gap)}`,
-          `${gameText('metric.tl')}: round(${f(gap)} × 1.25) = ${f(answer)}`
-        ].join('\n');
+    formula = gameText('game.explain.tl');
+    calculation = [
+      `${gameText('metric.tgt')}: ${f(row.target)}`,
+      `${balanceLabel}: ${f(row.balBefore)}`,
+      `Worker: ${f(gameSession.challenge.worker)}`,
+      `maxWip = max(0, ${f(gameSession.challenge.worker)} × 10) = ${f(row.maxWip)}`,
+      `${gameText('metric.tl')}: max(0, min(${f(row.target)}, ${f(row.maxWip)} − ${f(row.balBefore)})) = ${f(answer)}`
+    ].join('\n');
     reason = gameText(first ? 'game.explain.tlFirstWhy' : 'game.explain.tlWhy');
   } else if (field === 'tgt') {
     formula = gameText('game.explain.tgt');

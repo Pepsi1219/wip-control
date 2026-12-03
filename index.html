@@ -1,263 +1,73 @@
-﻿<!doctype html>
-<html lang="th" data-theme="light">
+<!doctype html>
+<html lang="th">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>สื่อการสอน: WIP Control Monitoring</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
-<link rel="stylesheet" href="spf-hourly.css?v=7">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f2ed">
+  <title>Learning Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/catalog.css">
 </head>
 <body>
-<header>
-  <h1 data-i18n="page.title">ตาราง WIP Control Monitoring ทำงานอย่างไร</h1>
-  <div class="header-controls">
-    <button id="bGame" class="game-launch" type="button" data-i18n="game.open">Game</button>
-    <label class="language-control" for="languageSelect">
-      <select id="languageSelect" aria-label="ภาษา" data-i18n-aria="settings.language"><option value="th">ไทย</option><option value="en">English</option><option value="vi">Tiếng Việt</option><option value="lo">ລາວ</option></select>
-    </label>
-    <fieldset class="theme-switcher">
-      <legend class="visually-hidden" data-i18n="settings.theme">ธีม</legend>
-      <label title="โหมดสว่าง" data-i18n-title="theme.lightMode">
-        <input type="radio" name="theme" value="light" aria-label="โหมดสว่าง" data-i18n-aria="theme.lightMode">
-        <span aria-hidden="true">☀</span>
-      </label>
-      <label title="โหมดมืด" data-i18n-title="theme.darkMode">
-        <input type="radio" name="theme" value="dark" aria-label="โหมดมืด" data-i18n-aria="theme.darkMode">
-        <span aria-hidden="true">☾</span>
-      </label>
-    </fieldset>
-    <details class="settings-menu">
-      <summary class="settings-toggle" title="ตั้งค่า" aria-label="ตั้งค่า" data-i18n-title="settings.open" data-i18n-aria="settings.open"><span aria-hidden="true">&#9881;</span></summary>
-      <div class="settings-panel">
-        <div class="settings-heading">
-          <h2 data-i18n="settings.title">ค่าเริ่มต้น</h2>
-          <div class="settings-tools">
-            <label class="display-toggle" data-setting="displayMode" for="displayAllHours">
-              <span data-i18n="display.allHours">แสดงทุกชั่วโมง</span>
-              <input id="displayAllHours" type="checkbox">
-              <span class="display-switch" aria-hidden="true"></span>
-            </label>
-            <label class="slider-max-field" data-setting="valueSliderMax" for="valueSliderMaxSetting">
-              <span data-i18n="settings.sliderMax">ค่าสูงสุดของเกจ</span>
-              <input id="valueSliderMaxSetting" class="opening-input" type="number" min="1" max="1000000" step="1" value="200">
-            </label>
-          </div>
-        </div>
-        <div class="settings-fields">
-          <label class="setting-field" data-setting="shiftStart"><span data-i18n="settings.shiftStart">เวลาเริ่มงาน</span><input id="shiftStart" class="time-input" type="time" min="08:00" max="20:55" value="08:00" required aria-describedby="shiftError" aria-invalid="false"></label>
-          <label class="setting-field" data-setting="shiftEnd"><span data-i18n="settings.shiftEnd">เวลาเลิกงาน</span><input id="shiftEnd" class="time-input" type="text" value="5:00 PM" readonly aria-describedby="shiftError" aria-invalid="false"></label>
-        </div>
-        <p id="shiftError" class="setting-error" role="alert" hidden data-i18n="settings.shiftError">เวลาเลิกงานต้องอยู่หลังเวลาเริ่มงาน และอยู่ในช่วง 08:00–21:00</p>
-        <table class="set" id="set">
-          <thead><tr><th scope="col" data-i18n="schedule.period">ช่วงเวลา</th><th scope="col" data-i18n="schedule.minutes">นาทีทำงาน</th><th scope="col" data-i18n="schedule.baseTarget">เป้าพื้นฐาน</th></tr></thead>
-          <tbody id="setRows"></tbody>
-          <tfoot><tr><th scope="row" data-i18n="common.total">รวม</th><td id="setMinutesTotal"></td><td id="setBaseTotal"></td></tr></tfoot>
-        </table>
-      </div>
-    </details>
-  </div>
-</header>
- 
-<div class="wrap">
-  <div class="table-column">
-    <div class="toolbar side-actions">
-      <button id="bReset" class="scenario-button" aria-pressed="false" data-i18n="button.demo">ใช้ข้อมูล Demo</button>
-      <button id="bLoadTarget" class="scenario-button" aria-pressed="false" data-i18n="button.loadTarget">LOAD = TARGET</button>
-      <button id="bQcTarget" class="scenario-button" aria-pressed="false" data-i18n="button.qcTarget">QC PASS = TARGET</button>
-      <button id="bFnTarget" class="scenario-button" aria-pressed="false" data-i18n="button.fnTarget">SCAN BOX = TARGET</button>
-    </div>
-    <div class="tblcard">
-      <table class="spf" id="tbl">
-        <colgroup><col><col class="work-minutes-column"><col><col><col><col><col><col></colgroup>
-        <thead><tr><th data-i18n="metric.hourlyOutput">Hourly Output</th><th class="work-minutes-column" data-i18n="metric.workMinutes">นาทีทำงาน</th><th data-i18n="metric.tl">TARGET LOAD</th><th data-i18n="metric.load">ACTUAL LOAD</th><th data-i18n="metric.tgt">HOURLY TARGET</th><th data-i18n="metric.qc">QC PASS</th><th data-i18n="metric.bal">BALANCE WIP</th><th data-i18n="metric.fn">SCAN BOX</th></tr></thead>
-        <tbody id="tb"></tbody>
-        <tfoot><tr>
-          <th data-i18n="common.summary">Summary</th><td class="work-minutes-column" data-i="-1" data-c="minutes"></td>
-          <td data-i="-1" data-c="tl"></td><td data-i="-1" data-c="load"></td><td data-i="-1" data-c="tgt"></td>
-          <td data-i="-1" data-c="qc"></td><td data-i="-1" data-c="bal"></td><td data-i="-1" data-c="fn"></td>
-        </tr></tfoot>
-      </table>
-    </div>
-    <section class="forecast-strip" role="group" aria-label="สรุปเป้าการผลิต" data-i18n-aria="forecast.summaryLabel">
-      <div><span data-i18n="forecast.dailyTarget">เป้าหมายทั้งวัน</span><strong id="forecastDailyTarget">0</strong></div>
-      <div><span data-i18n="forecast.actualQc">QC ที่จบแล้ว</span><strong id="forecastActualQc">0</strong></div>
-      <div><span data-i18n="forecast.remaining">ยังต้องผลิต</span><strong id="forecastRemaining">0</strong></div>
-      <div><span data-i18n="forecast.projected">คาดการณ์สิ้นวัน</span><strong id="forecastProjected">0</strong></div>
-    </section>
-  </div>
-  <div class="side-column">
-    <div class="toolbar side-save side-toolbar">
-      <div class="side-quick-settings">
-        <label class="setting-field" data-setting="openingWip" for="open"><span data-i18n="settings.wip">WIP เริ่มต้น</span><input id="open" class="opening-input" type="number" min="0"></label>
-          <label class="setting-field target-setting" data-setting="targetPerHour" for="targetPerHour">
-            <span data-i18n="settings.hourlyTarget">เป้าหมายต่อชั่วโมง</span>
-            <span class="target-ratio"><input id="targetPerHour" class="opening-input" type="number" min="0" step="1" value="75"><span aria-hidden="true">/</span><output id="targetPerDay" data-i18n-aria="settings.dailyTarget" aria-live="off">600</output></span>
-            <span class="target-daily-label" data-i18n="settings.dailyTarget">เป้าหมายทั้งวัน</span>
-          </label>
-      </div>
-      <div class="side-save-actions">
-        <button id="bRefresh" class="scenario-button reset-button" aria-label="รีเซ็ต" title="รีเซ็ต" data-i18n="button.refresh" data-i18n-aria="button.refresh" data-i18n-title="button.refresh">รีเซ็ต</button>
-        <button id="bSave" class="save-button" aria-live="polite" data-i18n="button.save">บันทึก</button>
-      </div>
-    </div>
-  <aside class="side" id="side">
-    <div id="selectedExplanation" aria-live="polite"></div>
-    <section class="formula-summary" aria-label="สรุปสูตรการคำนวณ" data-i18n-aria="formula.summaryLabel">
-      <article class="formula-summary-item" data-formula="tl" data-i18n-html="formula.tl">
-        <h3>TARGET LOAD (จำนวนงานที่ควรโหลด)</h3>
-        <p>ชั่วโมงนี้ควรป้อนงานเข้าไลน์เย็บอีกเท่าไร</p>
-        <p><b>คิดจาก:</b> เป้าของชั่วโมงนี้ลบงานที่ค้างในสายอยู่แล้ว ถ้าได้ผลบวกให้ป้อนเพิ่มตามส่วนที่ขาด แล้วเผื่ออีก 25% เพื่อกันงานขาดมือ ถ้างานค้างมากกว่าเป้าแล้วไม่ต้องป้อนเพิ่ม (เป็น 0)</p>
-        <p><b>ตัวอย่าง:</b> เป้า 75 แต่งานค้าง 229 จึงไม่ต้องป้อนเพิ่ม = 0 ถ้าเริ่มวันด้วยงานค้าง 0 สายควรได้รับ 75 × 1.25 = 93.75 หรือประมาณ 94 ชิ้น</p>
-      </article>
-      <article class="formula-summary-item" data-formula="load" data-i18n-html="formula.load">
-        <h3>ACTUAL LOAD (งานที่ป้อนเข้า/งานที่โหลดเข้า)</h3>
-        <p>จำนวนงานที่ถูกโหลดเข้าไลน์เย็บในชั่วโมงนั้น ระบบหลังบ้านนับให้ หน้าจอแค่แสดงผล</p>
-        <p><b>สีบอกว่าป้อนงานพอดีไหม</b> โดยเทียบกับ TARGET LOAD (จำนวนที่ไลน์เย็บควรได้รับ)</p>
-        <ul>
-          <li><span class="hi"><b>ส้ม</b></span> = ป้อนงานเกินกว่าที่สายต้องการมาก (เกิน 1.25 เท่าของที่ควรได้)</li>
-          <li><span class="lo"><b>ฟ้า</b></span> = ป้อนงานน้อยกว่าที่สายควรได้</li>
-          <li>ขาว = อยู่ในช่วงที่ยอมรับได้</li>
-        </ul>
-        <p><b>ตัวอย่าง:</b> ถ้างานค้างในสายเยอะอยู่แล้ว ช่อง TARGET LOAD จะเป็น 0 ถ้ายังป้อนงานเพิ่ม ช่องนี้จะเป็นสีส้ม</p>
-      </article>
-      <article class="formula-summary-item" data-formula="tgt" data-i18n-html="formula.tgt">
-        <h3>HOURLY TARGET (เป้าของชั่วโมงนั้น)</h3>
-        <p>คาบที่จบแล้วเก็บเป้าประวัติไว้ ส่วนยอดที่ยังต้องผลิตจะถูกจัดสรรให้คาบที่เหลือตามสัดส่วนเวลาทำงาน: ยอดที่ต้องผลิตคงเหลือ × นาทีของคาบ ÷ เวลาทำงานที่เหลือ</p>
-        <p>ผลรวม HOURLY TARGET ของทุกแถวอาจไม่เท่ากับเป้าทั้งวัน เพราะรวมเป้าประวัติของคาบที่จบแล้ว ให้ดูแถบคาดการณ์สิ้นวันเพื่อประเมินว่าแผนปัจจุบันยังไปถึงเป้าทั้งวันได้หรือไม่</p>
-      </article>
-      <article class="formula-summary-item" data-formula="qc" data-i18n-html="formula.qc">
-        <h3>QC PASS (งานที่ตรวจผ่าน)</h3>
-        <p>จำนวนงานที่ผ่านการตรวจคุณภาพในชั่วโมงนั้น นับรวมงานที่แก้แล้วกลับมาผ่านด้วย</p>
-        <p><b>ลูกศรเล็กข้างตัวเลขคือยอดที่ตามหลัง/นำเป้าสะสม</b> คิดจากผลรวม QC ที่ทำได้ตั้งแต่เริ่มวัน ลบผลรวมเป้าตั้งแต่เริ่มวัน</p>
-        <ul>
-          <li>ลูกศรลงสีแดง = ตามหลังเป้าอยู่เท่านี้ชิ้น</li>
-          <li>ลูกศรขึ้นสีเขียว = ทำได้เกินเป้าสะสม</li>
-          <li>ไม่มีลูกศร = เท่ากับเป้าพอดี</li>
-        </ul>
-      </article>
-      <article class="formula-summary-item" data-formula="bal" data-i18n-html="formula.bal">
-        <h3>BALANCE WIP (งานค้างในสาย)</h3>
-        <p>งานที่ยังอยู่ในสายเย็บ ยังไม่ผ่าน QC ออกไป</p>
-        <p><b>งานค้างตอนนี้ = งานค้างชั่วโมงก่อน + งานที่ป้อนเข้าใหม่ − งานที่ผ่าน QC ออกไป</b></p>
-      </article>
-      <article class="formula-summary-item" data-formula="fn" data-i18n-html="formula.fn">
-        <h3>SCAN BOX (งานที่สแกนกล่องแล้ว)</h3>
-        <p>จำนวนงานที่สแกนกล่อง/ส่งต่อในชั่วโมงนั้น</p>
-        <ul>
-          <li>ตัวเลขเป็น <b>สีเขียว</b> เมื่อสแกนได้มากกว่า 0 และถึงเป้าของชั่วโมงนั้น</li>
-          <li>ลูกศรอ่านแบบเดียวกับ QC PASS คือผลรวมสแกนสะสมเทียบกับเป้าสะสม</li>
-          <li>ช่องนี้ไม่ถูกนำไปคิดงานค้าง (Balance WIP) ซึ่งใช้ตัวเลข QC PASS</li>
-        </ul>
-      </article>
-    </section>
-  </aside>
-  </div>
-</div>
- 
-<section class="lower" hidden>
-  <h2 data-i18n="lesson.heading">ลำดับการคำนวณ</h2>
-  <div class="lesson" id="lesson">
-    <div class="lesson-controls">
-      <label for="lessonPeriod"><span data-i18n="lesson.choosePeriod">เลือกคาบ</span>
-        <select id="lessonPeriod"></select>
-      </label>
-      <p id="lessonProgress" class="lesson-progress"></p>
-    </div>
-    <div class="lesson-steps" aria-label="ขั้นตอนการคำนวณ">
-      <button type="button" class="lesson-step" data-lesson-step="0" aria-current="step" data-i18n="lesson.step0">1. WIP ตั้งต้น</button>
-      <button type="button" class="lesson-step" data-lesson-step="1" data-i18n="lesson.step1">2. เป้าชั่วโมง</button>
-      <button type="button" class="lesson-step" data-lesson-step="2" data-i18n="lesson.step2">3. ควรโหลด</button>
-      <button type="button" class="lesson-step" data-lesson-step="3" data-i18n="lesson.step3">4. โหลดจริง</button>
-      <button type="button" class="lesson-step" data-lesson-step="4" data-i18n="lesson.step4">5. QC ผ่าน</button>
-      <button type="button" class="lesson-step" data-lesson-step="5" data-i18n="lesson.step5">6. WIP คงเหลือ</button>
-    </div>
-    <div class="lesson-view" aria-live="polite">
-      <h3 id="lessonTitle"></h3>
-      <p id="lessonDescription" class="lesson-description"></p>
-      <pre id="lessonCalculation" class="lesson-calculation"></pre>
-    </div>
-    <div class="lesson-navigation">
-      <button type="button" id="lessonPrev" data-i18n="lesson.previous">ก่อนหน้า</button>
-      <button type="button" id="lessonNext" data-i18n="lesson.next">ขั้นถัดไป</button>
-    </div>
-  </div>
- 
-</section>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="wordmark" href="index.html" aria-label="หน้าแรก">
+        <img class="wordmark-logo" src="logo.svg" alt="">
+        <span>NANYANG TEXTILE GROUP<span class="wordmark-sub">Functional Skill Knowledge Training and Development</span></span>
+      </a>
+    </header>
 
-<main id="gameScreen" class="game-screen" aria-labelledby="gameTitle" hidden>
-  <div class="game-topbar">
-    <button id="gameExit" class="game-icon-button" type="button" aria-label="กลับหน้าหลัก" data-i18n-aria="game.exit" title="กลับหน้าหลัก" data-i18n-title="game.exit"><span aria-hidden="true">&#8592;</span></button>
-    <div class="game-brand"><h1 id="gameTitle" data-i18n="game.title">WIP CONTROL / TRAINING MODE</h1></div>
-    <div class="game-top-controls">
-      <div id="gameTimer" class="game-timer" role="timer" aria-live="off">05:00</div>
-      <button id="gameStart" class="game-primary-button" type="button" data-i18n="game.start">เริ่มเกม</button>
-      <a class="game-settings-button" href="leaderboard.html" data-i18n="game.openLeaderboard">ทำเนียบผู้ชนะ</a>
-      <button id="gameSettingsOpen" class="game-settings-button" type="button"><span aria-hidden="true">&#9881;</span><span data-i18n="game.settings">ตั้งค่าเกม</span></button>
-      <button id="gameFinish" class="game-secondary-button" type="button" data-i18n="game.finish" hidden>ส่งคำตอบ</button>
-    </div>
-  </div>
-  <dialog id="gameSettingsDialog" class="game-settings-dialog">
-    <form id="gameSettingsForm">
-      <div class="game-settings-heading"><div><span class="game-kicker" data-i18n="game.kicker">WIP CONTROL / TRAINING MODE</span><h2 data-i18n="game.settings">ตั้งค่าเกม</h2></div><button id="gameSettingsClose" class="game-icon-button" type="button" aria-label="ปิด" data-i18n-aria="game.closeSettings">&#215;</button></div>
-      <div class="game-settings-fields">
-        <label for="gameOpeningWip"><span data-i18n="settings.wip">WIP เริ่มต้น</span><input id="gameOpeningWip" type="number" min="0" max="1000000" step="1" required></label>
-        <label for="gameTargetPerHour"><span data-i18n="settings.hourlyTarget">เป้าหมายต่อชั่วโมง</span><input id="gameTargetPerHour" type="number" min="1" max="1000000" step="1" required></label>
-        <label for="gameShiftStart"><span data-i18n="settings.shiftStart">เวลาเริ่มงาน</span><input id="gameShiftStart" type="time" min="08:00" max="20:55" required aria-describedby="gameSettingsError" aria-invalid="false"></label>
-        <label for="gameShiftEnd"><span data-i18n="settings.shiftEnd">เวลาเลิกงาน</span><input id="gameShiftEnd" type="time" min="08:00" max="21:00" required aria-describedby="gameSettingsError" aria-invalid="false"></label>
-        <label for="gameDurationSetting"><span data-i18n="game.duration">เวลาเล่น</span><span class="game-duration-input"><input id="gameDurationSetting" type="number" min="1" max="30" step="1" value="5" required><span data-i18n="game.minutes">นาที</span></span></label>
-      </div>
-      <table class="set game-schedule-table">
-        <thead><tr><th scope="col" data-i18n="schedule.period">ช่วงเวลา</th><th scope="col" data-i18n="schedule.minutes">นาทีทำงาน</th><th scope="col" data-i18n="schedule.baseTarget">เป้าพื้นฐาน</th></tr></thead>
-        <tbody id="gameScheduleRows"></tbody>
-        <tfoot><tr><th scope="row" data-i18n="common.total">รวม</th><td id="gameScheduleMinutesTotal">0</td><td id="gameScheduleBaseTotal">0</td></tr></tfoot>
-      </table>
-      <p id="gameSettingsError" class="game-settings-error" role="alert" hidden data-i18n="game.shiftError">เวลาเลิกงานต้องอยู่หลังเวลาเริ่มงาน</p>
-      <div class="game-settings-actions"><button id="gameSettingsCancel" class="game-secondary-button" type="button" data-i18n="game.cancel">ยกเลิก</button><button class="game-primary-button" type="submit" data-i18n="game.applySettings">ใช้ค่านี้</button></div>
-    </form>
-  </dialog>
-  <div class="game-facts" id="gameFacts"></div>
-  <div class="game-progress-row">
-    <p id="gameStatus" data-i18n="game.ready">อ่านข้อมูลในตาราง แล้วกรอกค่าที่ต้องคำนวณ</p>
-    <div class="game-progress-track" aria-hidden="true"><span id="gameProgress"></span></div>
-    <span id="gameProgressText" class="game-progress-text">0 / 0</span>
-  </div>
-  <section id="gameResult" class="game-result" aria-live="polite" hidden></section>
-  <dialog id="gameSaveDialog" class="game-answer-dialog" aria-labelledby="gameSaveTitle">
-    <form id="gameSaveForm" class="game-save-form">
-      <div class="game-answer-dialog-content">
-        <button id="gameSaveClose" class="game-icon-button game-answer-close" type="button" aria-label="ปิด" data-i18n-aria="game.closeSettings">&#215;</button>
-        <h2 id="gameSaveTitle" data-i18n="game.saveTitle">บันทึกคะแนน</h2>
-        <label for="gamePlayerName" class="game-save-label" data-i18n="game.playerName">ชื่อหรือฉายา</label>
-        <input id="gamePlayerName" class="game-save-name" type="text" maxlength="24" autocomplete="nickname" required>
-        <p id="gameSaveStatus" class="game-save-status" role="status" hidden></p>
-        <div class="game-save-actions">
-          <button id="gameSaveCancel" class="game-secondary-button" type="button" data-i18n="game.cancel">ยกเลิก</button>
-          <button id="gameSaveSubmit" class="game-primary-button" type="submit" data-i18n="game.saveScore">บันทึกคะแนน</button>
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-copy">
+          <p class="eyebrow"><span>LEARNING LIBRARY</span><span class="eyebrow-rule" aria-hidden="true"></span><span>2026</span></p>
+          <h1 id="page-title">เรียนรู้จาก<br><span>หน้างานจริง</span></h1>
+          <p class="intro-description">หลักสูตรสั้น กระชับ พร้อมทดลองคิดและลงมือทำ</p>
         </div>
-      </div>
-    </form>
-  </dialog>
-  <dialog id="gameAnswerDialog" class="game-answer-dialog" aria-labelledby="gameAnswerTitle">
-    <div class="game-answer-dialog-content">
-      <button id="gameAnswerClose" class="game-icon-button game-answer-close" type="button" aria-label="ปิด" data-i18n-aria="game.closeSettings">&#215;</button>
-      <p id="gameAnswerPeriod" class="game-answer-period"></p>
-      <h2 id="gameAnswerTitle"></h2>
-      <div id="gameAnswerDetails"></div>
-    </div>
-  </dialog>
-  <section class="game-table-shell" aria-label="เกมคำนวณ Hourly Output" data-i18n-aria="game.tableLabel">
-    <div class="game-table-heading"><span data-i18n="game.tableTitle">HOURLY OUTPUT</span><span id="gameRoundLabel"></span><span class="game-table-hint" data-i18n="game.hint">กรอกช่องสีเหลืองให้ครบก่อนหมดเวลา</span></div>
-    <div id="gameTableSlot" class="game-table-slot"></div>
-  </section>
-</main>
- 
-<script src="demo-data.js"></script>
-<script src="i18n"></script>
-<script src="firebase-config.js"></script>
-<script src="leaderboard.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13"></script>
-<script src="logic.js"></script>
-<script src="spf-hourly.js"></script>
+        <div class="intro-index" aria-label="มี 9 หลักสูตร">
+          <strong>09</strong>
+          <span>หลักสูตร<br>ในคลังเรียนรู้</span>
+          <span class="index-stamp" aria-hidden="true">FN<br>01</span>
+        </div>
+        <div class="intro-line" aria-hidden="true"><span></span></div>
+      </section>
+
+      <section class="catalog" aria-labelledby="catalog-title">
+        <div class="catalog-heading">
+          <h2 id="catalog-title">เลือกหลักสูตร</h2>
+          <p><span class="available-dot" aria-hidden="true"></span> เปิดเรียนแล้ว 01 <span class="heading-divider">/</span> 09</p>
+        </div>
+        <div class="course-grid">
+          <a class="course-card course-card-active" href="courses/wip-control/index.html">
+            <div class="course-art art-wip" role="img" aria-label="พนักงานกำลังเย็บผ้าในโรงงานสิ่งทอ">
+              <span class="art-label">LIVE COURSE / 01</span>
+              <span class="art-orbit orbit-one"></span><span class="art-orbit orbit-two"></span>
+              <span class="art-bar bar-one"></span><span class="art-bar bar-two"></span><span class="art-bar bar-three"></span><span class="art-bar bar-four"></span><span class="art-bar bar-five"></span>
+              <span class="art-axis">WIP <b>↗</b></span>
+            </div>
+            <div class="course-content">
+              <div class="course-meta"><span>01 <i>/</i> CONTROL</span><span class="course-status status-live"><span></span> เปิดเรียน</span></div>
+              <h3>WIP Control</h3>
+              <p>อ่านสถานะงานระหว่างผลิต และเข้าใจ Hourly Output</p>
+              <span class="course-link">เข้าสู่หลักสูตร <b aria-hidden="true">↗</b></span>
+            </div>
+          </a>
+
+          <article class="course-card course-card-soon"><span>COMING SOON</span></article>
+          <article class="course-card course-card-soon"><span>COMING SOON</span></article>
+          <article class="course-card course-card-soon"><span>COMING SOON</span></article>
+          <article class="course-card course-card-soon"><span>COMING SOON</span></article>
+          <article class="course-card course-card-soon"><span>COMING SOON</span></article>
+          <article class="course-card course-card-soon"><span>COMING SOON</span></article>
+          <article class="course-card course-card-soon"><span>COMING SOON</span></article>
+          <article class="course-card course-card-soon"><span>COMING SOON</span></article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer"><span>FIELD NOTES <i>•</i> PRODUCTION LEARNING</span><span>ความรู้ที่เริ่มต้นจากหน้างาน</span></footer>
+  </div>
 </body>
 </html>
-

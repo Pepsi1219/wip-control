@@ -101,7 +101,7 @@
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     event.preventDefault();
-    window.location.assign('index.html');
+    window.location.assign('../index.html');
   });
   loadScores();
 })();

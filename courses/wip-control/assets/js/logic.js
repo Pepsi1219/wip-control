@@ -79,7 +79,7 @@
     }
 
     distributeBaseTargets(rows, targetPerHour);
-    return { open: number(source.open), rows };
+    return { open: number(source.open), worker: number(source.worker ?? 10), rows };
   }
 
   function calculate(state) {
@@ -104,6 +104,8 @@
       historicalQc += number(rows[i].qc);
     }
 
+    const worker = Math.max(0, number(state.worker ?? 10));
+    const maxWip = Math.max(0, worker * 10);
     let balance = number(state.open), cumulativeBase = 0, cumulativeQc = 0, cumulativeFn = 0, cumulativeTarget = 0;
     const output = [];
     for (let i = 0; i < count; i++) {
@@ -113,12 +115,11 @@
       const share = i < completedCount ? historicalAllocations[i] : allocation.shares[i];
       const target = share.target;
       const extra = target - base;
-      const loadGap = i === 0 ? target * 1.25 - balance : (target - balance) * 1.25;
-      const targetLoad = Math.round(Math.max(0, loadGap));
       const balanceBefore = balance;
+      const targetLoad = Math.max(0, Math.min(target, maxWip - balanceBefore));
       balance = balance + load - qc;
       const result = {
-        i, b: base, m: minutes, load, qc, fn, shortfall, raw: share.raw, extra,
+        i, b: base, m: minutes, load, qc, fn, shortfall, raw: share.raw, extra, maxWip,
         target, tl: targetLoad, balBefore: balanceBefore, bal: balance,
         remain: remain[i], cumBBefore: cumulativeBase, cumQBefore: cumulativeQc,
         isForecast: i >= completedCount, completedQc, remainingNeed,

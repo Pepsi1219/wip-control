@@ -1,5 +1,6 @@
 window.SPF_DEMO_DATA = {
   open: 0,
+  worker: 10,
   rows: [
     { l: '08:00-09:00', load: 50, qc: 25, fn: 20 },
     { l: '09:00-10:00', load: 50, qc: 47, fn: 34 },

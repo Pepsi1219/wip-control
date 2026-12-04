@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>สื่อการสอน: WIP Control Monitoring</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
-<link rel="stylesheet" href="assets/css/spf-hourly.css?v=7">
+<link rel="stylesheet" href="assets/css/spf-hourly.css?v=16">
 </head>
 <body>
 <header>
@@ -53,6 +53,12 @@
           <tbody id="setRows"></tbody>
           <tfoot><tr><th scope="row" data-i18n="common.total">รวม</th><td id="setMinutesTotal"></td><td id="setBaseTotal"></td></tr></tfoot>
         </table>
+        <div class="toolbar side-actions">
+          <button id="bReset" class="scenario-button" aria-pressed="false" data-i18n="button.demo">ใช้ข้อมูล Demo</button>
+          <button id="bLoadTarget" class="scenario-button" aria-pressed="false" data-i18n="button.loadTarget">LOAD = TARGET</button>
+          <button id="bQcTarget" class="scenario-button" aria-pressed="false" data-i18n="button.qcTarget">QC PASS = TARGET</button>
+          <button id="bFnTarget" class="scenario-button" aria-pressed="false" data-i18n="button.fnTarget">SCAN BOX = TARGET</button>
+        </div>
       </div>
     </details>
     <div class="header-action-controls">
@@ -64,11 +70,23 @@
  
 <div class="wrap">
   <div class="table-column">
-    <div class="toolbar side-actions">
-      <button id="bReset" class="scenario-button" aria-pressed="false" data-i18n="button.demo">ใช้ข้อมูล Demo</button>
-      <button id="bLoadTarget" class="scenario-button" aria-pressed="false" data-i18n="button.loadTarget">LOAD = TARGET</button>
-      <button id="bQcTarget" class="scenario-button" aria-pressed="false" data-i18n="button.qcTarget">QC PASS = TARGET</button>
-      <button id="bFnTarget" class="scenario-button" aria-pressed="false" data-i18n="button.fnTarget">SCAN BOX = TARGET</button>
+    <div class="toolbar side-toolbar">
+      <div class="side-quick-settings">
+        <label class="setting-field" data-setting="openingWip" for="open"><span data-i18n="settings.wip">WIP ยกยอดมา</span><input id="open" class="opening-input" type="number" min="0"></label>
+        <label class="setting-field" data-setting="worker" for="worker"><span data-i18n="settings.worker">Worker</span><input id="worker" class="opening-input" type="number" min="0" step="1" value="10"></label>
+        <div class="setting-field max-wip-setting">
+          <span data-i18n="settings.maxWip">Max WIP</span>
+          <output id="maxWipValue" class="max-wip-value">100</output>
+        </div>
+        <label class="setting-field target-setting" data-setting="targetPerHour" for="targetPerHour">
+          <span data-i18n="settings.hourlyTarget">เป้าหมายต่อชั่วโมง</span>
+          <span class="target-ratio"><input id="targetPerHour" class="opening-input" type="number" min="0" step="1" value="75"><span aria-hidden="true">/</span><output id="targetPerDay" data-i18n-aria="settings.dailyTarget" aria-live="off">600</output></span>
+        </label>
+        <label class="setting-field front-line-setting" data-setting="frontLine" for="frontLineStart">
+          <span data-i18n="settings.frontLine">Front-Line WIP</span>
+          <input id="frontLineStart" class="opening-input" type="number" min="0" step="1" value="0" data-i18n-aria="settings.frontLine">
+        </label>
+      </div>
     </div>
     <div class="tblcard">
       <table class="spf" id="tbl">
@@ -90,17 +108,6 @@
     </section>
   </div>
   <div class="side-column">
-    <div class="toolbar side-toolbar">
-      <div class="side-quick-settings">
-        <label class="setting-field" data-setting="openingWip" for="open"><span data-i18n="settings.wip">WIP ยกยอดมา</span><input id="open" class="opening-input" type="number" min="0"></label>
-        <label class="setting-field" data-setting="worker" for="worker"><span data-i18n="settings.worker">Worker</span><input id="worker" class="opening-input" type="number" min="0" step="1" value="10"></label>
-          <label class="setting-field target-setting" data-setting="targetPerHour" for="targetPerHour">
-            <span data-i18n="settings.hourlyTarget">เป้าหมายต่อชั่วโมง</span>
-            <span class="target-ratio"><input id="targetPerHour" class="opening-input" type="number" min="0" step="1" value="75"><span aria-hidden="true">/</span><output id="targetPerDay" data-i18n-aria="settings.dailyTarget" aria-live="off">600</output></span>
-            <span class="target-daily-label" data-i18n="settings.dailyTarget">เป้าหมายทั้งวัน</span>
-          </label>
-      </div>
-    </div>
   <aside class="side" id="side">
     <div id="selectedExplanation" aria-live="polite"></div>
     <section class="formula-summary" aria-label="สรุปสูตรการคำนวณ" data-i18n-aria="formula.summaryLabel">
@@ -254,12 +261,12 @@
 </main>
  
 <script src="assets/js/demo-data.js"></script>
-<script src="assets/js/i18n.js"></script>
+<script src="assets/js/i18n.js?v=3"></script>
 <script src="assets/js/firebase-config.js"></script>
 <script src="assets/js/leaderboard.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13"></script>
 <script src="assets/js/logic.js"></script>
-<script src="assets/js/spf-hourly.js"></script>
+<script src="assets/js/spf-hourly.js?v=4"></script>
 </body>
 </html>
 

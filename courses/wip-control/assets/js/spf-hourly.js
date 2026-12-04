@@ -25,6 +25,8 @@ localStorage.removeItem('wip-slider-max');
 const STORAGE_KEY = 'spf-hourly-saved-state';
 const GAME_STORAGE_KEY = 'spf-hourly-game-session';
 let saveFeedbackTimer;
+let frontLineStart = 0;
+let frontLineLoadBaseline = 0;
 
 function readSavedSnapshot() {
   try {
@@ -36,11 +38,20 @@ function readSavedSnapshot() {
     const shiftEnd = Number(settings.shiftEnd);
     const targetPerHour = Number(settings.targetPerHour);
     const sliderLimit = Number(settings.valueSliderLimit);
+    const savedFrontLineStart = Number.isSafeInteger(Number(settings.frontLineStart)) && Number(settings.frontLineStart) >= 0
+      ? Number(settings.frontLineStart)
+      : 0;
+    const savedFrontLineLoadBaseline = Number.isSafeInteger(Number(settings.frontLineLoadBaseline)) && Number(settings.frontLineLoadBaseline) >= 0
+      ? Number(settings.frontLineLoadBaseline)
+      : 0;
     if (![shiftStart, shiftEnd, targetPerHour, sliderLimit].every(Number.isFinite) || shiftStart < 480 || shiftEnd > 1260 || shiftStart >= shiftEnd || targetPerHour < 0 || !Number.isSafeInteger(sliderLimit) || sliderLimit < 1 || sliderLimit > MAX_VALUE_SLIDER_LIMIT) return null;
     if (!Number.isFinite(Number(snapshot.state.open)) || snapshot.state.rows.some(row => !row || typeof row.l !== 'string')) return null;
 
     return {
-      settings: { shiftStart, shiftEnd, targetPerHour, valueSliderLimit: sliderLimit, displayAllHours: Boolean(settings.displayAllHours) },
+      settings: {
+        shiftStart, shiftEnd, targetPerHour, valueSliderLimit: sliderLimit, frontLineStart: savedFrontLineStart,
+        frontLineLoadBaseline: savedFrontLineLoadBaseline, displayAllHours: Boolean(settings.displayAllHours)
+      },
       state: {
         open: N(snapshot.state.open),
         worker: Number.isFinite(Number(snapshot.state.worker)) ? Math.max(0, Math.round(Number(snapshot.state.worker))) : 10,
@@ -256,12 +267,31 @@ function calc() {
   return SPF_LOGIC.calculate(S);
 }
 
+function totalActualLoad() {
+  return S.rows.reduce((total, row) => total + N(row.load), 0);
+}
+
+function currentFrontLine() {
+  return frontLineStart - (totalActualLoad() - frontLineLoadBaseline);
+}
+
 const cells = {};
 function build() {
   deactivateValueCell();
   const tb = $('#tb');
   tb.innerHTML = '';
   Object.keys(cells).forEach(key => delete cells[key]);
+  const openingRow = document.createElement('tr');
+  openingRow.className = 'opening-wip-row';
+  openingRow.innerHTML = `<th scope="row"></th>
+    <td class="work-minutes-column" aria-hidden="true"></td>
+    <td aria-hidden="true"></td>
+    <td aria-hidden="true"></td>
+    <td aria-hidden="true"></td>
+    <td aria-hidden="true"></td>
+    <td><span id="openingWipValue"></span></td>
+    <td aria-hidden="true"></td>`;
+  tb.appendChild(openingRow);
   S.rows.forEach((r, i) => {
     const tr = document.createElement('tr');
     tr.innerHTML = `<th data-i="${i}">${r.l}</th>
@@ -375,6 +405,11 @@ function selectLessonCell(R) {
 function update() {
   if (gameIsOpen && gameSession) { renderGameBoard(); return; }
   const R = calc();
+  $('.opening-wip-row th').textContent = window.WIP_I18N.t('common.openingWip');
+  $('#openingWipValue').textContent = f(S.open);
+  $('#maxWipValue').textContent = f(R.rows[0] ? R.rows[0].maxWip : 0);
+  const frontLineInput = $('#frontLineStart');
+  if (document.activeElement !== frontLineInput) frontLineInput.value = String(currentFrontLine());
   $('#forecastDailyTarget').textContent = f(R.forecast.dailyTarget);
   $('#forecastActualQc').textContent = f(R.forecast.actualQcToDate);
   $('#forecastRemaining').textContent = f(R.forecast.requiredRemaining);
@@ -507,6 +542,13 @@ function explainSum(R, c) {
 
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.id === 'frontLineStart') {
+    frontLineStart = Math.max(0, Math.round(N(t.value)));
+    frontLineLoadBaseline = totalActualLoad();
+    t.value = String(frontLineStart);
+    update();
+    return;
+  }
   if (t.matches('input[data-schedule-minute]')) {
     const rowIndex = Number(t.dataset.scheduleMinute);
     const maxMinutes = SPF_LOGIC.periodDuration(S.rows[rowIndex].l);
@@ -713,6 +755,9 @@ $('#bRefresh').onclick = () => {
   activeScenarios.clear();
   activeScenarios.add('bAllZero');
   S = initialShiftData();
+  frontLineStart = 0;
+  frontLineLoadBaseline = 0;
+  $('#frontLineStart').value = '0';
   scenarioBase = JSON.parse(JSON.stringify(S));
   sel = { i: 0, c: 'tgt' };
   lessonRow = 0;
@@ -731,7 +776,9 @@ $('#bSave').onclick = () => {
         shiftEnd: pickerMinutes(shiftEndPicker),
         targetPerHour: N($('#targetPerHour').value),
         displayAllHours: $('#displayAllHours').checked,
-        valueSliderLimit
+        valueSliderLimit,
+        frontLineStart,
+        frontLineLoadBaseline
       }
     }));
     button.textContent = window.WIP_I18N.t('button.saved');
@@ -766,10 +813,13 @@ if (savedSnapshot) {
   setShiftStartMinutes(savedSnapshot.settings.shiftStart);
   setPickerMinutes(shiftEndPicker, savedSnapshot.settings.shiftEnd);
   $('#targetPerHour').value = String(savedSnapshot.settings.targetPerHour);
+  frontLineStart = savedSnapshot.settings.frontLineStart;
+  frontLineLoadBaseline = savedSnapshot.settings.frontLineLoadBaseline;
   $('#displayAllHours').checked = savedSnapshot.settings.displayAllHours;
   valueSliderLimit = savedSnapshot.settings.valueSliderLimit;
   $('#valueSliderMaxSetting').value = String(valueSliderLimit);
   S = savedSnapshot.state;
+  $('#frontLineStart').value = String(currentFrontLine());
   scenarioBase = JSON.parse(JSON.stringify(S));
   activeScenarios.clear();
 } else {
@@ -786,19 +836,17 @@ if (savedSnapshot) {
 const tableCard = $('.tblcard');
 const sidePanel = $('#side');
 const settingsPanel = $('.settings-panel');
-const tableToolbar = $('.side-actions');
 const sideToolbar = $('.side-toolbar');
 const syncSideHeight = () => {
-  const tableCardHeight = tableCard.getBoundingClientRect().height;
-  const toolbarHeightDifference = tableToolbar.getBoundingClientRect().height - sideToolbar.getBoundingClientRect().height;
-  sidePanel.style.height = `${Math.max(0, tableCardHeight + toolbarHeightDifference)}px`;
+  const tableCardBottom = tableCard.getBoundingClientRect().bottom;
+  const sidePanelTop = sidePanel.getBoundingClientRect().top;
+  sidePanel.style.height = `${Math.max(0, tableCardBottom - sidePanelTop)}px`;
   const sideRect = sidePanel.getBoundingClientRect();
   settingsPanel.style.width = `${sideRect.width}px`;
 };
 if ('ResizeObserver' in window) {
   const sideHeightObserver = new ResizeObserver(syncSideHeight);
   sideHeightObserver.observe(tableCard);
-  sideHeightObserver.observe(tableToolbar);
   sideHeightObserver.observe(sideToolbar);
   sideHeightObserver.observe(sidePanel);
 } else {
@@ -923,6 +971,8 @@ function commitGameAnswer(input) {
 }
 function renderGameBoard() {
   if (!gameSession) return;
+  $('.opening-wip-row th').textContent = gameText('common.openingWip');
+  $('#openingWipValue').textContent = f(gameSession.challenge.open);
   const result = SPF_LOGIC.calculate(gameSession.challenge);
   const locked = !gameSession.started || gameSession.finished;
   result.rows.forEach((row, index) => {
@@ -1151,6 +1201,8 @@ function captureMainSnapshot() {
     shiftStart: shiftStartMinutes(),
     shiftEnd: pickerMinutes(shiftEndPicker),
     targetPerHour: $('#targetPerHour').value,
+    frontLineStart,
+    frontLineLoadBaseline,
     displayAllHours: $('#displayAllHours').checked,
     valueSliderLimit,
     lowerHidden: $('.lower').hidden,
@@ -1169,6 +1221,9 @@ function restoreMainSnapshot(snapshot) {
   setShiftStartMinutes(snapshot.shiftStart);
   setPickerMinutes(shiftEndPicker, snapshot.shiftEnd);
   $('#targetPerHour').value = snapshot.targetPerHour;
+  frontLineStart = Math.max(0, Number.isFinite(Number(snapshot.frontLineStart)) ? Number(snapshot.frontLineStart) : 0);
+  frontLineLoadBaseline = Math.max(0, Number.isFinite(Number(snapshot.frontLineLoadBaseline)) ? Number(snapshot.frontLineLoadBaseline) : 0);
+  $('#frontLineStart').value = String(currentFrontLine());
   $('#worker').value = String(S.worker);
   $('#displayAllHours').checked = snapshot.displayAllHours;
   valueSliderLimit = snapshot.valueSliderLimit;
@@ -1182,7 +1237,7 @@ function closeGame() {
   if (!gameIsOpen) return;
   gameIsOpen = false;
   $('#gameScreen').hidden = true;
-  $('.table-column').appendChild(tableCard);
+  $('.table-column').insertBefore(tableCard, $('.forecast-strip'));
   $('header').hidden = false;
   $('.wrap').hidden = false;
   if (gameSnapshot) {
